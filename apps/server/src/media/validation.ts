@@ -1,6 +1,7 @@
 import { gunzipSync } from 'node:zlib';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { config } from '../config.js';
 
 const execFileAsync = promisify(execFile);
 const MAX_TGS_BYTES = 64 * 1024;
@@ -53,7 +54,7 @@ export const validateTgs = (file: Buffer): Dimensions => {
 };
 
 export const probeMedia = async (file: string): Promise<Dimensions> => {
-  const { stdout } = await execFileAsync('/usr/bin/ffprobe', [
+  const { stdout } = await execFileAsync(config.ffprobePath, [
     '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name,width,height,duration:format=duration', '-of', 'json', file
   ], { maxBuffer: 64 * 1024, timeout: 10_000, killSignal: 'SIGKILL' });
   const parsed = JSON.parse(stdout) as {

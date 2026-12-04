@@ -4,7 +4,7 @@ NoSignal is portable: application state, the SQLite database, and uploads all li
 
 ## Install
 
-Install Node.js 24 and ffmpeg/ffprobe. Create an unprivileged account and private data directory:
+Install Node.js 24 and ffmpeg/ffprobe. The server looks for them in this order: `FFMPEG_PATH` / `FFPROBE_PATH` if set, then the bundled `bin/` copy, then `/usr/bin`. If none is found, startup fails with a message naming what is missing. Create an unprivileged account and private data directory:
 
 ```sh
 sudo useradd --system --home /var/lib/tel-messenger --shell /usr/sbin/nologin tel-messenger

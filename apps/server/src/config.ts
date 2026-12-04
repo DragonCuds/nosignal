@@ -35,6 +35,22 @@ if (!Number.isSafeInteger(port) || port < 1 || port > 65_535) {
 
 const dataDir = resolve(process.env.DATA_DIR?.trim() || resolve(import.meta.dirname, '../../../data'));
 
+// ffmpeg/ffprobe: an explicit FFMPEG_PATH/FFPROBE_PATH wins, then the binary bundled in bin/,
+// then /usr/bin. A bare name (no slash) is passed through and looked up on PATH.
+const mediaBinary = (name: string, envName: string, override: string | undefined): string => {
+  const explicit = override?.trim();
+  if (explicit) {
+    if (!/[\\/]/.test(explicit) || existsSync(explicit)) return explicit;
+    throw new Error(`${envName} points to a missing file: ${explicit}`);
+  }
+  const bundled = resolve(import.meta.dirname, '../../../bin', name);
+  if (existsSync(bundled)) return bundled;
+  if (existsSync(`/usr/bin/${name}`)) return `/usr/bin/${name}`;
+  throw new Error(`${name} not found (checked ${bundled} and /usr/bin/${name}). Install ffmpeg or set ${envName}.`);
+};
+const ffmpegPath = mediaBinary('ffmpeg', 'FFMPEG_PATH', process.env.FFMPEG_PATH);
+const ffprobePath = mediaBinary('ffprobe', 'FFPROBE_PATH', process.env.FFPROBE_PATH);
+
 const sessionSecret = required('SESSION_SECRET');
 const unsafeSessionSecrets = new Set([
   'change-me',
@@ -109,6 +125,8 @@ export const config = {
   tlsCertFile,
   tlsKeyFile,
   dataDir,
+  ffmpegPath,
+  ffprobePath,
   sessionSecret,
   channelKeyring: process.env.CHANNEL_KEYRING?.trim() || '',
   channelActiveKeyId: process.env.CHANNEL_ACTIVE_KEY_ID?.trim() || '',
