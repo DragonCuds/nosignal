@@ -7,6 +7,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { requireUser } from '../auth.js';
+import { config } from '../config.js';
 import { ensureCanPost } from '../channels.js';
 import { db } from '../db.js';
 import { commitStorage, releaseStorage, reserveStorage, StorageQuotaError } from '../storage-quota.js';
@@ -109,12 +110,12 @@ const ffmpeg = async (input: string, mp4: string, poster: string): Promise<void>
   const head = ['-nostdin', '-y', '-i', input, '-map', '0:v:0', '-an', '-t', '30', '-vf', 'scale=min(480\\,iw):-2'];
   const tail = ['-pix_fmt', 'yuv420p', '-movflags', '+faststart'];
   try {
-    await execFileAsync('/usr/bin/ffmpeg', [...head, '-c:v', 'libx264', ...tail, '-preset', 'veryfast', '-crf', '23', mp4], options);
+    await execFileAsync(config.ffmpegPath, [...head, '-c:v', 'libx264', ...tail, '-preset', 'veryfast', '-crf', '23', mp4], options);
   } catch {
     // LGPL ffmpeg builds (the bundled one) have no libx264: fall back to OpenH264, same H.264/MP4 output
-    await execFileAsync('/usr/bin/ffmpeg', [...head, '-c:v', 'libopenh264', ...tail, '-b:v', '1M', mp4], options);
+    await execFileAsync(config.ffmpegPath, [...head, '-c:v', 'libopenh264', ...tail, '-b:v', '1M', mp4], options);
   }
-  await execFileAsync('/usr/bin/ffmpeg', ['-nostdin', '-y', '-i', mp4, '-frames:v', '1', '-c:v', 'libwebp', '-q:v', '80', poster], options);
+  await execFileAsync(config.ffmpegPath, ['-nostdin', '-y', '-i', mp4, '-frames:v', '1', '-c:v', 'libwebp', '-q:v', '80', poster], options);
 };
 
 const parseTags = (value: unknown): string[] => typeof value === 'string'
