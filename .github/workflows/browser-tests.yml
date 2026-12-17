@@ -23,7 +23,8 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
+      - run: npm rebuild argon2
       - run: npm run build
       - if: matrix.suite == 'wireup'
         run: node --test tests/wireup/*.test.mjs
