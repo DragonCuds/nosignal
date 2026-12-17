@@ -5,6 +5,9 @@ test_file=${1:?expected browser test file}
 export SHOTS_DIR=${SHOTS_DIR:-"$PWD/browser-shots"}
 export SHOTS="$SHOTS_DIR/fix3-${PART:-main}"
 mkdir -p "$SHOTS_DIR"
+export CHANNEL_ACTIVE_KEY_ID=browser
+CHANNEL_KEYRING="browser:$(node -p "require('node:crypto').randomBytes(32).toString('base64url')")"
+export CHANNEL_KEYRING
 case "$test_file" in
   */poll-fallback-e2e.mjs|*/ns09-e2e.mjs|*.test.mjs) exec node "$test_file" ;;
 esac
