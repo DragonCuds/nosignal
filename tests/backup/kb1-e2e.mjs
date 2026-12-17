@@ -10,7 +10,7 @@ const PASS = 'pass-word-1234';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failures = 0;
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? '  ' + extra : ''}`); if (!ok) failures++; };
-const browser = await puppeteer.launch({ executablePath: '/snap/bin/chromium', headless: true, args: ['--no-sandbox', '--disable-gpu', '--ignore-certificate-errors'] });
+const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/snap/bin/chromium', headless: true, args: ['--no-sandbox', '--disable-gpu', '--ignore-certificate-errors'] });
 const text = (page) => page.evaluate(() => document.body.innerText);
 const waitFor = async (page, needle, ms = 20000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if ((await text(page)).includes(needle)) return true; await sleep(300); } return false; };
 const shot = (page, name) => page.screenshot({ path: `${SHOTS}/${name}.png` });

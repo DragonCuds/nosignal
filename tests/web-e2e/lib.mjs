@@ -1,6 +1,7 @@
 // Shared helpers for the headless browser e2e tests in this folder (real server, puppeteer-core + system chromium).
 import puppeteer from 'puppeteer-core';
 import { mkdirSync } from 'node:fs';
+import path from 'node:path';
 
 export const PASS = 'pass-word-1234';
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -19,8 +20,19 @@ export const makeRun = (name) => {
   };
 };
 
+// A disconnected page or unwritable artifact directory must not hide the test failure.
+export const failureScreenshot = async (page, filename) => {
+  if (!page || page.isClosed()) return;
+  try {
+    mkdirSync(path.dirname(filename), { recursive: true });
+    await page.screenshot({ path: filename });
+  } catch (error) {
+    console.warn(`Could not save ${filename}: ${error.message}`);
+  }
+};
+
 export const launch = (extraArgs = []) => puppeteer.launch({
-  executablePath: '/snap/bin/chromium', headless: true,
+  executablePath: process.env.CHROME ?? '/snap/bin/chromium', headless: true,
   args: ['--no-sandbox', '--disable-gpu', '--ignore-certificate-errors', '--autoplay-policy=no-user-gesture-required', ...extraArgs],
 });
 export const text = (page) => page.evaluate(() => document.body.innerText);
