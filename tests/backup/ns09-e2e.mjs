@@ -15,6 +15,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
+import { failureScreenshot } from '../web-e2e/lib.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -73,6 +74,7 @@ const BANNER = 'نسخهٔ پشتیبان کلید شما هنوز روی سرو
 const apiHeaders = (cookie) => ({ Origin: origin, 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) });
 const asB64 = (value) => Buffer.from(value).toString('base64');
 let browser;
+const scenarioPages = new Map();
 
 // --- fake accounts (server API) -------------------------------------------------------------------------
 const register = async (username, password) => {
@@ -137,6 +139,7 @@ const control = async (page, tag, decide) => {
 };
 const newPage = async (context, tag, decide) => {
   const page = await context.newPage();
+  scenarioPages.set(tag, page);
   const ctl = await control(page, tag, decide);
   await page.goto(origin, { waitUntil: 'networkidle2' });
   return { page, ...ctl };
@@ -149,7 +152,7 @@ const signup = async (page, account) => {
   await page.type('input[name=password-repeat]', account.password);
   await page.click('button[type=submit]');
   await page.waitForSelector('.sidebar', { timeout: 45_000 }).catch(async (error) => {
-    await page.screenshot({ path: path.join(os.tmpdir(), 'ns09-signup-fail.png') });
+    await failureScreenshot(page, path.join(os.tmpdir(), 'ns09-signup-fail.png'));
     throw new Error(`Signup did not open the app: ${(await page.evaluate(() => document.body.innerText)).slice(0, 300)}`, { cause: error });
   });
 };
@@ -352,9 +355,19 @@ scenarios.push(['d2) two tabs, tab 2 does UI logout + login as B: A held write a
 try {
   browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/snap/bin/chromium', headless: true, args: ['--no-sandbox', '--disable-gpu', '--ignore-certificate-errors'] });
   let failed = 0;
-  for (const [name, run] of scenarios.filter(([name]) => !process.env.NS09_ONLY || name.startsWith(process.env.NS09_ONLY))) {
+  for (const [index, [name, run]] of scenarios.entries()) {
+    if (process.env.NS09_ONLY && !name.startsWith(process.env.NS09_ONLY)) continue;
+    scenarioPages.clear();
     const stop = await startServer();
-    try { await run(); console.log(`PASS ${name}`); } catch (error) { failed += 1; console.log(`FAIL ${name}\n  ${error.stack?.split('\n').slice(0, 5).join('\n  ')}`); }
+    try {
+      await run();
+      console.log(`PASS ${name}`);
+    } catch (error) {
+      failed += 1;
+      console.log(`FAIL ${name}\n  ${error.stack?.split('\n').slice(0, 5).join('\n  ')}`);
+      const dir = path.join(process.env.SHOTS_DIR ?? os.tmpdir(), 'ns09', `scenario-${index + 1}`);
+      for (const [tag, page] of scenarioPages) await failureScreenshot(page, path.join(dir, `${tag}.png`));
+    }
     await stop();
   }
   if (failed) process.exitCode = 1;
