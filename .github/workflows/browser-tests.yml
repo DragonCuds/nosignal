@@ -1,0 +1,54 @@
+name: Browser and server regression tests
+
+on:
+  pull_request:
+  schedule:
+    - cron: '43 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(github.event_name == 'pull_request' && '["wireup"]' || '["wireup","web-e2e","groups-web","backup"]') }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - if: matrix.suite == 'wireup'
+        run: node --test tests/wireup/*.test.mjs
+      - if: matrix.suite != 'wireup'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          export CHROME="$(command -v google-chrome)"
+          test -x "$CHROME"
+          export TMPDIR="$RUNNER_TEMP"
+          failed=0
+          for file in tests/"${{ matrix.suite }}"/*.mjs; do
+            case "$file" in
+              *-e2e.mjs|*.test.mjs) bash scripts/run-browser-suite.sh "$file" || failed=1 ;;
+            esac
+            if [[ "$file" == */fix3-e2e.mjs ]]; then
+              PART=warn bash scripts/run-browser-suite.sh "$file" || failed=1
+            fi
+          done
+          exit "$failed"
+      - if: failure() && matrix.suite != 'wireup'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: screenshots-${{ matrix.suite }}
+          path: |
+            browser-shots/**/*.png
+            ${{ runner.temp }}/ns09-signup-fail.png
+          retention-days: 7

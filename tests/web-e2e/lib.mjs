@@ -20,7 +20,7 @@ export const makeRun = (name) => {
 };
 
 export const launch = (extraArgs = []) => puppeteer.launch({
-  executablePath: '/snap/bin/chromium', headless: true,
+  executablePath: process.env.CHROME ?? '/snap/bin/chromium', headless: true,
   args: ['--no-sandbox', '--disable-gpu', '--ignore-certificate-errors', '--autoplay-policy=no-user-gesture-required', ...extraArgs],
 });
 export const text = (page) => page.evaluate(() => document.body.innerText);
